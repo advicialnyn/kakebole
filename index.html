@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>কাকে বলে</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600&family=Noto+Serif+Bengali:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f2f5f9;--grid:#e1e8f2;--ink:#15233b;--mute:#5d6b82;--line:#c9d3e2;--card:#fff;--acc:#2a56d8;--accbg:#e7edfd}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1624;--grid:#16203a;--ink:#e6ecf7;--mute:#93a1ba;--line:#26334b;--card:#161f31;--acc:#86a8ff;--accbg:#1d2b4d}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:'Hind Siliguri',system-ui,sans-serif;background-color:var(--bg);color:var(--ink);line-height:1.7;
+background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:26px 26px}
+main{max-width:680px;margin:0 auto;padding:28px 16px 60px}
+h1{font-family:'Noto Serif Bengali',serif;font-size:2rem;margin:0 0 2px}
+.sub{color:var(--mute);margin:0 0 18px}
+input{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+input:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0 4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 14px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.count{color:var(--mute);font-size:.9rem;margin:10px 0}
+article{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:8px;padding:12px 16px;margin-bottom:12px}
+h2{font-family:'Noto Serif Bengali',serif;font-size:1.1rem;line-height:1.5;margin:0 0 4px}
+article p{margin:0}
+.tag{display:inline-block;margin-top:8px;font-size:.8rem;color:var(--acc);background:var(--accbg);border-radius:6px;padding:0 8px}
+.empty{color:var(--mute);text-align:center;padding:30px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>কাকে বলে</h1>
+<p class="sub">প্রশ্ন ও উত্তর, বর্ণানুক্রমে সাজানো</p>
+<input id="s" type="search" placeholder="খুঁজুন…" autocomplete="off">
+<div class="chips" id="chips"></div>
+<div class="count" id="count"></div>
+<div id="list"></div>
+</main>
+<script>
+const O='advicialnyn',R='kakebole',F='data.json';
+const col=new Intl.Collator('bn');
+let data={folders:{}},cur='',term='';
+const $=id=>document.getElementById(id);
+
+async function load(){
+  try{
+    const r=await fetch('https://api.github.com/repos/'+O+'/'+R+'/contents/'+F,{headers:{Accept:'application/vnd.github.raw'},cache:'no-store'});
+    if(!r.ok)throw 0;
+    data=await r.json();
+  }catch(e){
+    try{data=await (await fetch(F+'?t='+Date.now())).json()}
+    catch(e2){$('list').innerHTML='<div class="empty">ডেটা লোড করা যায়নি। পরে আবার চেষ্টা করুন।</div>';return}
+  }
+  draw();
+}
+
+function chip(label,val){
+  const b=document.createElement('button');
+  b.className='chip';b.textContent=label;
+  b.setAttribute('aria-pressed',cur===val);
+  b.onclick=()=>{cur=val;draw()};
+  return b;
+}
+
+function draw(){
+  const names=Object.keys(data.folders).sort(col.compare);
+  if(cur&&!names.includes(cur))cur='';
+  const c=$('chips');c.textContent='';
+  c.append(chip('সব',''));
+  names.forEach(n=>c.append(chip(n,n)));
+
+  let items=[];
+  names.forEach(n=>{if(!cur||cur===n)(data.folders[n]||[]).forEach(d=>items.push({q:d.q,a:d.a,f:n}))});
+  const t=term.trim().toLowerCase();
+  if(t)items=items.filter(d=>(d.q+' '+d.a).toLowerCase().includes(t));
+  items.sort((x,y)=>col.compare(x.q,y.q));
+
+  $('count').textContent=items.length.toLocaleString('bn-BD')+'টি সংজ্ঞা';
+  const l=$('list');l.textContent='';
+  if(!items.length){l.innerHTML='<div class="empty">এখানে এখনো কোনো সংজ্ঞা নেই।</div>';return}
+  items.forEach(d=>{
+    const a=document.createElement('article');
+    const h=document.createElement('h2');h.textContent=d.q;
+    const p=document.createElement('p');p.textContent=d.a;
+    const g=document.createElement('span');g.className='tag';g.textContent=d.f;
+    a.append(h,p,g);l.append(a);
+  });
+}
+$('s').oninput=e=>{term=e.target.value;draw()};
+load();
+</script>
+</body>
+</html>
