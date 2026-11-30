@@ -43,6 +43,7 @@ article p{margin:0}
 const O='advicialnyn',R='kakebole',F='data.json';
 const col=new Intl.Collator('bn');
 let data={folders:{}},cur='',term='';
+const NF='Unsorted';
 const $=id=>document.getElementById(id);
 
 async function load(){
@@ -66,11 +67,12 @@ function chip(label,val){
 }
 
 function draw(){
-  const names=Object.keys(data.folders).sort(col.compare);
+  const names=Object.keys(data.folders).filter(n=>n!==NF).sort(col.compare);
+  if(data.folders[NF])names.push(NF);
   if(cur&&!names.includes(cur))cur='';
   const c=$('chips');c.textContent='';
   c.append(chip('সব',''));
-  names.forEach(n=>c.append(chip(n,n)));
+  names.forEach(n=>c.append(chip(n===NF?'ফোল্ডার ছাড়া':n,n)));
 
   let items=[];
   names.forEach(n=>{if(!cur||cur===n)(data.folders[n]||[]).forEach(d=>items.push({q:d.q,a:d.a,f:n}))});
@@ -86,7 +88,8 @@ function draw(){
     const h=document.createElement('h2');h.textContent=d.q;
     const p=document.createElement('p');p.textContent=d.a;
     const g=document.createElement('span');g.className='tag';g.textContent=d.f;
-    a.append(h,p,g);l.append(a);
+    if(d.f===NF)a.append(h,p);else a.append(h,p,g);
+    l.append(a);
   });
 }
 $('s').oninput=e=>{term=e.target.value;draw()};
