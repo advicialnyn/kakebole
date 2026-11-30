@@ -24,6 +24,9 @@ input:focus,textarea:focus,select:focus,button:focus-visible{outline:2px solid v
 .row{display:flex;gap:8px}.row>input{flex:1}
 button{font:inherit;font-weight:600;color:#fff;background:var(--acc);border:0;border-radius:8px;padding:10px 16px;cursor:pointer}
 button.ghost{background:transparent;color:var(--acc);border:1px solid var(--line)}
+.bar{height:10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--acc)}
+.meter{display:flex;justify-content:space-between;margin-top:6px;font-weight:600}
 button.ed{background:transparent;color:var(--acc);border:1px solid var(--line);padding:2px 10px;font-weight:400}
 button.del{background:transparent;color:var(--bad);border:1px solid var(--line);padding:2px 10px;font-weight:400}
 button:disabled{opacity:.5}
@@ -50,6 +53,12 @@ button:disabled{opacity:.5}
 </section>
 
 <div id="editor" hidden>
+  <section>
+    <h3>Storage</h3>
+    <div class="bar"><i id="barFill"></i></div>
+    <div class="meter"><span id="used">…</span><span id="pct"></span></div>
+  </section>
+
   <section>
     <h3>New folder</h3>
     <div class="row"><input id="newFolder" placeholder="Pha-102"><button id="addFolder">Create folder</button></div>
@@ -84,6 +93,7 @@ const $=id=>document.getElementById(id);
 let tok='';try{tok=localStorage.getItem('kb_tok')||''}catch(e){}
 let cache={folders:{}};
 let editing=null;
+const NF='Unsorted';
 
 function say(t,k){const m=$('msg');m.textContent=t;m.className=k||''}
 function b64(s){let t='';new TextEncoder().encode(s).forEach(x=>t+=String.fromCharCode(x));return btoa(t)}
@@ -111,7 +121,7 @@ async function edit(fn,msg){
   if(!data.folders)data.folders={};
   fn(data);
   await put(data,sha,msg);
-  cache=data;render();
+  cache=data;render();usage();
 }
 async function run(btn,fn,ok){
   btn.disabled=true;say('Working…');
@@ -119,17 +129,29 @@ async function run(btn,fn,ok){
   btn.disabled=false;
 }
 
+async function usage(){
+  try{
+    const r=await fetch('https://api.github.com/repos/'+O+'/'+R,{headers:{Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'},cache:'no-store'});
+    if(!r.ok)throw 0;
+    const mb=(await r.json()).size/1024,pct=mb/1024*100;
+    $('used').textContent=(mb<10?mb.toFixed(2):mb.toFixed(1))+' MB / 1024 MB';
+    $('pct').textContent=(pct<10?pct.toFixed(2):pct.toFixed(1))+'% used';
+    $('barFill').style.width=Math.max(pct,0.5)+'%';
+  }catch(e){$('used').textContent='Storage unavailable';$('pct').textContent=''}
+}
+
 function render(){
   const sel=$('folder'),keep=sel.value;
-  const names=Object.keys(cache.folders).sort(col.compare);
+  const names=Object.keys(cache.folders).filter(n=>n!==NF).sort(col.compare);
+  names.unshift(NF);
   sel.textContent='';
-  names.forEach(n=>{const o=document.createElement('option');o.value=o.textContent=n;sel.append(o)});
+  names.forEach(n=>{const o=document.createElement('option');o.value=n;o.textContent=n===NF?'No folder':n;sel.append(o)});
   if(names.includes(keep))sel.value=keep;
   drawList();
 }
 function drawList(){
   const f=$('folder').value,l=$('list');l.textContent='';
-  $('listTitle').textContent=f?'In '+f:'No folder yet';
+  $('listTitle').textContent=f===NF?'No folder':'In '+f;
   const arr=(cache.folders[f]||[]).map((d,i)=>({...d,i}));
   arr.sort((x,y)=>col.compare(x.q,y.q));
   if(!arr.length){l.innerHTML='<small class="note">Nothing here yet.</small>';return}
@@ -166,7 +188,7 @@ async function start(){
   $('editor').hidden=!tok;
   if(!tok)return;
   say('Loading…');
-  try{const{data}=await get();cache=data;if(!cache.folders)cache.folders={};render();say('')}
+  try{const{data}=await get();cache=data;if(!cache.folders)cache.folders={};render();usage();say('')}
   catch(e){say(e.message,'err')}
 }
 
