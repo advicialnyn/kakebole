@@ -24,6 +24,7 @@ input:focus,textarea:focus,select:focus,button:focus-visible{outline:2px solid v
 .row{display:flex;gap:8px}.row>input{flex:1}
 button{font:inherit;font-weight:600;color:#fff;background:var(--acc);border:0;border-radius:8px;padding:10px 16px;cursor:pointer}
 button.ghost{background:transparent;color:var(--acc);border:1px solid var(--line)}
+button.ed{background:transparent;color:var(--acc);border:1px solid var(--line);padding:2px 10px;font-weight:400}
 button.del{background:transparent;color:var(--bad);border:1px solid var(--line);padding:2px 10px;font-weight:400}
 button:disabled{opacity:.5}
 .full{width:100%;margin-top:12px}
@@ -63,6 +64,7 @@ button:disabled{opacity:.5}
     <label for="a">Answer</label>
     <textarea id="a" placeholder="কোনো নির্দিষ্ট মূলবিন্দুর সাপেক্ষে…"></textarea>
     <button class="full" id="save">Save definition</button>
+    <button class="ghost full" id="cancelEdit" hidden>Cancel edit</button>
   </section>
 
   <section>
@@ -81,6 +83,7 @@ const col=new Intl.Collator('bn');
 const $=id=>document.getElementById(id);
 let tok='';try{tok=localStorage.getItem('kb_tok')||''}catch(e){}
 let cache={folders:{}};
+let editing=null;
 
 function say(t,k){const m=$('msg');m.textContent=t;m.className=k||''}
 function b64(s){let t='';new TextEncoder().encode(s).forEach(x=>t+=String.fromCharCode(x));return btoa(t)}
@@ -145,7 +148,16 @@ function drawList(){
         if(k>-1)a.splice(k,1);
       },'Delete: '+d.q),'Deleted.');
     };
-    row.append(box,x);l.append(row);
+    const ed=document.createElement('button');ed.className='ed';ed.textContent='Edit';
+    ed.onclick=()=>{
+      editing={f,q:d.q,a:d.a};
+      $('q').value=d.q;$('a').value=d.a;
+      $('save').textContent='Update definition';
+      $('cancelEdit').hidden=false;
+      $('q').scrollIntoView({behavior:'smooth',block:'center'});$('q').focus();
+      say('Editing — change it and tap Update.');
+    };
+    row.append(box,ed,x);l.append(row);
   });
 }
 
@@ -181,11 +193,21 @@ $('save').onclick=e=>{
   const f=$('folder').value,q=$('q').value.trim(),a=$('a').value.trim();
   if(!f){say('Create a folder first.','err');return}
   if(!q||!a){say('Fill both question and answer.','err');return}
+  const ed=editing;
   run(e.target,async()=>{
-    await edit(d=>{if(!d.folders[f])d.folders[f]=[];d.folders[f].push({q,a})},'Add: '+q);
-    $('q').value='';$('a').value='';
-  },'Saved.');
+    await edit(d=>{
+      if(ed){const arr=d.folders[ed.f]||[];const k=arr.findIndex(z=>z.q===ed.q&&z.a===ed.a);if(k>-1)arr.splice(k,1)}
+      if(!d.folders[f])d.folders[f]=[];
+      d.folders[f].push({q,a});
+    },(ed?'Edit: ':'Add: ')+q);
+    stopEdit();
+  },ed?'Updated.':'Saved.');
 };
+function stopEdit(){
+  editing=null;$('q').value='';$('a').value='';
+  $('save').textContent='Save definition';$('cancelEdit').hidden=true;
+}
+$('cancelEdit').onclick=()=>{stopEdit();say('')};
 start();
 </script>
 </body>
